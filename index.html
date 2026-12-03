@@ -3723,6 +3723,10 @@ document.getElementById("btn-enviar-cambio").addEventListener("click", async () 
     alert("Solo una actividad de más de 4 horas se puede cambiar por varias actividades.");
   } else if (resultado === "extras_exceden_horas") {
     alert("Las actividades que recibís suman más horas de las permitidas: hasta lo que entregás más 2 horas.");
+  } else if (resultado === "doble_funcionario_solicitante") {
+    alert("No se puede hacer este cambio: te dejaría con más de una actividad ese día como funcionario/a de la Española. Elegí otro turno.");
+  } else if (resultado === "doble_funcionario_cobertura") {
+    alert("No se puede hacer este cambio: esa persona quedaría con más de una actividad ese día como funcionario/a de la Española. Elegí otro cambio.");
   } else if (resultado === "turno_recibido_invalido") {
     alert("Ese turno ya no pertenece a esa persona, elegí de nuevo.");
   } else if (resultado === "bloqueado") {
