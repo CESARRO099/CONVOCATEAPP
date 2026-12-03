@@ -3653,6 +3653,10 @@ document.getElementById("btn-enviar-cambio").addEventListener("click", async () 
     alert("No podés pedir ese turno porque estás de licencia ese día.");
   } else if (resultado === "licencia_cobertura") {
     alert("Esa persona está de licencia el día de tu turno, elegí otro cambio.");
+  } else if (resultado === "doble_funcionario_solicitante") {
+    alert("No se puede hacer este cambio: te dejaría con más de una actividad ese día como funcionario/a de la Española. Elegí otro turno.");
+  } else if (resultado === "doble_funcionario_cobertura") {
+    alert("No se puede hacer este cambio: esa persona quedaría con más de una actividad ese día como funcionario/a de la Española. Elegí otro cambio.");
   } else if (resultado === "turno_recibido_invalido") {
     alert("Ese turno ya no pertenece a esa persona, elegí de nuevo.");
   } else if (resultado === "bloqueado") {
