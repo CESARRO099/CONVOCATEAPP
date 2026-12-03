@@ -897,6 +897,9 @@
           <label style="font-size:0.85rem;font-weight:600;">Qué turno de esa persona recibís a cambio</label>
           <select id="sel-turno-recibido"><option value="">Elegí primero a quién te cubre...</option></select>
         </div>
+        <div id="cambio-extras"></div>
+        <button type="button" id="btn-agregar-extra" style="display:none;margin:4px 0 8px;padding:8px;border:1px dashed var(--line);border-radius:8px;background:transparent;font-weight:600;cursor:pointer;">+ Agregar otra actividad de esa persona</button>
+        <div id="cambio-extras-resumen" style="display:none;font-size:0.8rem;color:var(--ink-soft);margin-bottom:8px;"></div>
         <button class="btn-primary" id="btn-enviar-cambio">Enviar solicitud</button>
         <button class="btn-cancel" id="btn-cancelar-cambio">Cancelar</button>
       </div>
@@ -3018,7 +3021,7 @@ function opcionesTurnosRecibidos(turnos, tieneDosPerfiles, perfiles) {
   return turnos.map(t => {
     const dueno = perfiles.find(x => x.id === t.persona_id);
     const etiqueta = (tieneDosPerfiles && dueno) ? ` (${dueno.empresa === "SUISAS" ? "SUISAS" : "ASESP"})` : "";
-    return `<option value="${t.id}" data-persona-id="${t.persona_id}">${t.fecha.slice(8,10)}/${t.fecha.slice(5,7)} — ` +
+    return `<option value="${t.id}" data-persona-id="${t.persona_id}" data-horas="${horasDeFranjaCambio(t.franjas_horarias)}">${t.fecha.slice(8,10)}/${t.fecha.slice(5,7)} — ` +
       `${t.franjas_horarias.sectores.nombre} ${franjaVisible(t.franjas_horarias.nombre)}${etiqueta}</option>`;
   }).join("");
 }
@@ -3316,11 +3319,18 @@ function turnoYaRealizado(t) {
   const ahoraMvdMs = Date.now() - 3 * 3600 * 1000;
   return finMs <= ahoraMvdMs;
 }
+// Horas de una franja (hora_inicio/hora_fin en minutos; si termina al dia siguiente se suma 24 h).
+function horasDeFranjaCambio(fr) {
+  if (!fr || typeof fr.hora_inicio !== "number" || typeof fr.hora_fin !== "number") return 0;
+  let m = fr.hora_fin - fr.hora_inicio;
+  if (m <= 0) m += 1440;
+  return m / 60;
+}
 function opcionesDeTurnos(misTurnos) {
   misTurnos = (misTurnos || []).filter(t => !turnoYaRealizado(t));
   if (!misTurnos.length) return `<option value="">(no hay actividades pendientes)</option>`;
   return misTurnos.map(t =>
-    `<option value="${t.id}">${t.fecha.slice(8,10)}/${t.fecha.slice(5,7)} — ` +
+    `<option value="${t.id}" data-horas="${horasDeFranjaCambio(t.franjas_horarias)}">${t.fecha.slice(8,10)}/${t.fecha.slice(5,7)} — ` +
     `${t.franjas_horarias.sectores.nombre} ${franjaVisible(t.franjas_horarias.nombre)}</option>`
   ).join("");
 }
@@ -3566,6 +3576,7 @@ async function cargarSolicitudesPendientes() {
       <div style="font-size:0.85rem;color:#555;margin:4px 0;">
         ${s.fecha.slice(8,10)}/${s.fecha.slice(5,7)} — ${s.sector} ${franjaVisible(s.franja)}
       </div>
+      ${s.fecha_recibido ? `<div style="font-size:0.8rem;color:#555;margin:2px 0;">A cambio de: ${s.fecha_recibido.slice(8,10)}/${s.fecha_recibido.slice(5,7)} — ${s.sector_recibido || ""} ${franjaVisible(s.franja_recibido || "")}${(s.extras || []).map(x => `<br>y de: ${x.fecha.slice(8,10)}/${x.fecha.slice(5,7)} — ${x.sector} ${franjaVisible(x.franja)}`).join("")}</div>` : ""}
       <div style="display:flex;gap:8px;margin-top:8px;">
         <button onclick="responderSolicitud(${s.id}, true)"
           style="flex:1;padding:8px;background:#2e7d32;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;">
@@ -3613,6 +3624,59 @@ async function responderSolicitud(id, aceptar) {
   }
 }
 
+// NUEVO (3 dic 2026, a pedido de Cesar): una actividad de mas de 4 h se puede cambiar por varias
+// actividades de la misma persona, hasta lo entregado + 2 h de tolerancia.
+const extrasWrap = document.getElementById("cambio-extras");
+const btnAgregarExtra = document.getElementById("btn-agregar-extra");
+const extrasResumen = document.getElementById("cambio-extras-resumen");
+const MAX_EXTRAS_CAMBIO = 3;
+const TOLERANCIA_HORAS_CAMBIO = 2;
+function horasOpcion(sel) {
+  const o = sel && sel.options[sel.selectedIndex];
+  return o && o.value ? Number(o.dataset.horas || 0) : 0;
+}
+function reiniciarExtrasCambio() {
+  extrasWrap.innerHTML = "";
+  actualizarExtrasCambio();
+}
+function actualizarExtrasCambio() {
+  const horasDadas = horasOpcion(selTurno);
+  const puede = horasDadas > 4 && !!selCobertura.value && !!selTurnoRecibido.value && selTurnoRecibido.options.length > 1;
+  if (!puede) extrasWrap.innerHTML = "";
+  const selects = extrasWrap.querySelectorAll("select");
+  btnAgregarExtra.style.display = (puede && selects.length < MAX_EXTRAS_CAMBIO) ? "block" : "none";
+  if (puede && selects.length) {
+    let total = horasOpcion(selTurnoRecibido);
+    selects.forEach(x => total += horasOpcion(x));
+    const tope = horasDadas + TOLERANCIA_HORAS_CAMBIO;
+    const fmt = n => String(Math.round(n * 10) / 10).replace(".", ",");
+    extrasResumen.style.display = "block";
+    extrasResumen.style.color = total > tope ? "var(--danger, #c62828)" : "var(--ink-soft)";
+    extrasResumen.textContent = `Entregás ${fmt(horasDadas)} h y recibís ${fmt(total)} h. Podés recibir hasta ${fmt(tope)} h.`;
+  } else {
+    extrasResumen.style.display = "none";
+  }
+}
+btnAgregarExtra.addEventListener("click", () => {
+  if (extrasWrap.querySelectorAll("select").length >= MAX_EXTRAS_CAMBIO) return;
+  const fila = document.createElement("div");
+  fila.style.cssText = "display:flex;gap:6px;align-items:center;margin-bottom:6px;";
+  const sel = document.createElement("select");
+  sel.style.flex = "1";
+  sel.innerHTML = `<option value="">Elegí otra actividad...</option>` + selTurnoRecibido.innerHTML;
+  sel.addEventListener("change", actualizarExtrasCambio);
+  const quitar = document.createElement("button");
+  quitar.type = "button"; quitar.textContent = "✕"; quitar.title = "Quitar";
+  quitar.style.cssText = "border:none;background:transparent;font-size:1.1rem;cursor:pointer;color:var(--danger,#c62828);";
+  quitar.addEventListener("click", () => { fila.remove(); actualizarExtrasCambio(); });
+  fila.append(sel, quitar);
+  extrasWrap.appendChild(fila);
+  actualizarExtrasCambio();
+});
+selTurno.addEventListener("change", reiniciarExtrasCambio);
+selCobertura.addEventListener("change", () => { extrasWrap.innerHTML = ""; setTimeout(actualizarExtrasCambio, 400); });
+selTurnoRecibido.addEventListener("change", actualizarExtrasCambio);
+
 document.getElementById("btn-cancelar-cambio").addEventListener("click", () => {
   modalCambio.classList.remove("open");
 });
@@ -3628,11 +3692,13 @@ document.getElementById("btn-enviar-cambio").addEventListener("click", async () 
     return;
   }
 
+  const turnosExtra = [...extrasWrap.querySelectorAll("select")].map(x => Number(x.value)).filter(Boolean);
   const resultado = await sb(`rpc/solicitar_cambio`, {
     method: "POST",
     body: JSON.stringify({
       p_turno_id: turnoId,
       p_turno_id_recibido: turnoRecibidoId,
+      p_turnos_extra: turnosExtra,
       p_solicitante_id: personaActual.id,
       p_cobertura_id: coberturaId,
       p_pin: personaPin
@@ -3653,6 +3719,10 @@ document.getElementById("btn-enviar-cambio").addEventListener("click", async () 
     alert("No podés pedir ese turno porque estás de licencia ese día.");
   } else if (resultado === "licencia_cobertura") {
     alert("Esa persona está de licencia el día de tu turno, elegí otro cambio.");
+  } else if (resultado === "extras_no_permitido") {
+    alert("Solo una actividad de más de 4 horas se puede cambiar por varias actividades.");
+  } else if (resultado === "extras_exceden_horas") {
+    alert("Las actividades que recibís suman más horas de las permitidas: hasta lo que entregás más 2 horas.");
   } else if (resultado === "doble_funcionario_solicitante") {
     alert("No se puede hacer este cambio: te dejaría con más de una actividad ese día como funcionario/a de la Española. Elegí otro turno.");
   } else if (resultado === "doble_funcionario_cobertura") {

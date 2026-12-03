@@ -1808,6 +1808,7 @@ async function cargarSolicitudes() {
       <div style="font-size:0.85rem;color:var(--ink-soft);">
         ${sinTildes(s.cobertura_apellido)} da: ${s.fecha_recibido ? s.fecha_recibido.slice(8,10)+'/'+s.fecha_recibido.slice(5,7) : '?'} — ${s.sector_recibido||''} ${franjaVisible(s.franja_recibido||'')}
       </div>
+      ${(s.extras || []).map(x => `<div style="font-size:0.85rem;color:var(--ink-soft);">${sinTildes(s.cobertura_apellido)} da también: ${x.fecha.slice(8,10)}/${x.fecha.slice(5,7)} — ${x.sector} ${franjaVisible(x.franja)}</div>`).join("")}
       <div style="display:flex;gap:8px;margin-top:10px;">
         <button onclick="resolverSolicitud(${s.id}, true)"
           style="flex:1;padding:8px;background:#2e7d32;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;">
