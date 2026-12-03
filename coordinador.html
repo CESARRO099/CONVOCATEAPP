@@ -680,7 +680,9 @@ async function cargarMesesDisponiblesCoord() {
     if (meses.length) {
       meses.push(`${a}-${String(m).padStart(2, "0")}`); // tras el while, a-m ya es el mes siguiente
     }
-    if (meses.length) MESES_DISPONIBLES_COORD = meses;
+    // 2 dic 2026 (César): noviembre ya no se necesita; no se muestra más (los datos siguen en la base).
+    const mesesVisibles = meses.filter(x => x >= "2026-12");
+    if (mesesVisibles.length) MESES_DISPONIBLES_COORD = mesesVisibles;
     if (!MESES_DISPONIBLES_COORD.includes(MES_COORD)) MESES_DISPONIBLES_COORD.push(MES_COORD);
   } catch (e) { /* si falla, se queda con el default */ }
 }
