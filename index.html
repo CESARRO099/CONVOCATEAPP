@@ -1119,7 +1119,9 @@ async function cargarSelectorMeses() {
       const [aH, mH] = hoyUy.split("-").map(Number);
       const diaHoy = Number(new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Montevideo" }).format(new Date()).slice(8, 10));
       const prev = mH === 1 ? `${aH - 1}-12` : `${aH}-${String(mH - 1).padStart(2, "0")}`;
-      const desde = (diaHoy <= 10 && meses.includes(prev)) ? prev : hoyUy;
+      // 2 dic 2026 (César): noviembre ya no se necesita; no se muestra más. La regla
+      // de los primeros 10 días sigue valiendo para los meses desde diciembre 2026.
+      const desde = (diaHoy <= 10 && meses.includes(prev) && prev >= "2026-12") ? prev : hoyUy;
       visibles = meses.slice(meses.indexOf(desde));
     }
     mesesPublicadosDisponibles = visibles;
