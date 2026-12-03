@@ -1873,15 +1873,9 @@ async function cargarPanelControl() {
       (items.length ? items.map(i => `<div style="border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin-bottom:4px;">${i}</div>`).join("")
                     : `<div style="font-size:0.8rem;">${vacio}</div>`);
     const vac = (d.vacantes_sin_cubrir || []).map(v => `${fechaPanel(v.fecha)} — ${escPanel(v.sector)} ${escPanel(v.franja)}`);
-    const pend = (d.solicitudes_pendientes || []).map(p => {
-      const est = p.oferta === "ABIERTA" ? "oferta abierta" + (p.cierra_en ? " (cierra " + new Date(p.cierra_en).toLocaleString("es-UY", { timeZone: "America/Montevideo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + ")" : "")
-        : p.oferta === "CERRADA" ? "oferta cerrada, sin cubrir" : "sin oferta";
-      return `${fechaPanel(p.fecha)} — ${escPanel(p.sector)} ${escPanel(p.franja)} · ${escPanel(p.solicitante)} · ${escPanel(p.causal || "")} · ${est} · ${p.postulantes} postulante(s)`;
-    });
     const sup = (d.superposiciones || []).map(x => `${fechaPanel(x.fecha)} — ${escPanel(x.persona)}: ${escPanel(x.a)} y ${escPanel(x.b)}`);
     cont.innerHTML =
       bloque("Actividades sin cubrir", vac, "No hay actividades sin cubrir.") +
-      bloque("Solicitudes de vacante pendientes", pend, "No hay solicitudes pendientes.") +
       bloque("Superposiciones entre perfiles", sup, "No hay superposiciones.");
   } catch (e) {
     cont.textContent = "No se pudo cargar el panel.";
