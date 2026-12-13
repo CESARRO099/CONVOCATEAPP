@@ -3726,6 +3726,8 @@ document.getElementById("btn-enviar-cambio").addEventListener("click", async () 
     alert("Aún no se pueden realizar cambios en la convocatoria de este mes.");
   } else if (resultado === "ya_pendiente") {
     alert("Ya hay una solicitud pendiente con alguno de estos turnos.");
+  } else if (resultado === "mismo_dia") {
+    alert("Los cambios se piden hasta el día anterior a la actividad. No se puede hacer un cambio el mismo día. Si es urgente, consultá con la coordinación.");
   } else if (resultado === "tope_cambios") {
     alert("Llegaste al límite de 3 cambios con otra persona por mes. Si necesitás otro cambio, consultá con la coordinación.");
   } else if (resultado === "solo_suisas_entre_meses") {
