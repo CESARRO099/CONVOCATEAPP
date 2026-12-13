@@ -3415,7 +3415,7 @@ async function __inner_vacIdx() {
   const loteId = (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID()
     : "lote-" + Date.now() + "-" + Math.random().toString(36).slice(2);
 
-  let enviados = 0, yaPendientes = 0, mesNoPublicado = 0, errores = 0;
+  let enviados = 0, yaPendientes = 0, mesNoPublicado = 0, topeLiberaciones = 0, errores = 0;
   for (const t of turnosASolicitar) {
     let resultado;
     try {
@@ -3432,6 +3432,7 @@ async function __inner_vacIdx() {
     if (resultado === "ok") enviados++;
     else if (resultado === "ya_pendiente") yaPendientes++;
     else if (resultado === "mes_no_publicado") mesNoPublicado++;
+    else if (resultado === "tope_liberaciones") topeLiberaciones++;
     else errores++;
   }
 
@@ -3451,13 +3452,19 @@ async function __inner_vacIdx() {
   modalDejarVacante.classList.remove("open");
   // Si todo quedó afuera solo porque el mes no está publicado, no tiene
   // sentido decir "se enviaron 0 pedidos": se avisa directo que aún no se puede.
-  if (mesNoPublicado && !enviados && !yaPendientes && !errores) {
+  if (mesNoPublicado && !enviados && !yaPendientes && !errores && !topeLiberaciones) {
     alert("Aún no se pueden realizar cambios en la convocatoria de este mes.");
+    return;
+  }
+  // Tope mensual (desde enero 2027): 2 liberaciones por "Libre particular" o "Rechazo de convocatoria" por mes.
+  if (topeLiberaciones && !enviados && !yaPendientes && !errores && !mesNoPublicado) {
+    alert("Llegaste al límite de 2 liberaciones de turno por mes por libre particular o rechazo de convocatoria. Si necesitás dejar este turno, consultá con la coordinación.");
     return;
   }
   let mensaje = `Se enviaron ${enviados} pedido(s) de cobertura.`;
   if (mesNoPublicado) mensaje += ` ${mesNoPublicado} quedaron afuera porque su mes todavía no está publicado.`;
   if (yaPendientes) mensaje += ` ${yaPendientes} ya tenían un pedido pendiente.`;
+  if (topeLiberaciones) mensaje += ` ${topeLiberaciones} quedaron afuera porque llegaste al límite de 2 liberaciones por mes por libre particular o rechazo de convocatoria. Consultá con la coordinación.`;
   if (errores) mensaje += ` ${errores} no se pudieron enviar (revisá tu conexión y volvé a intentar con esas).`;
   if (estadoAviso === "fuera_de_horario") mensaje += ` Como es fuera de horario (21:00 a 08:00), el aviso a tus compañeros sale solo a las 08:00.`;
   else if (estadoAviso === "dudoso") mensaje += ` No pudimos confirmar el aviso a tus compañeros; el sistema lo reintenta solo cada pocos minutos. Si en un rato nadie se enteró, avisale al coordinador.`;
@@ -3719,6 +3726,8 @@ document.getElementById("btn-enviar-cambio").addEventListener("click", async () 
     alert("Aún no se pueden realizar cambios en la convocatoria de este mes.");
   } else if (resultado === "ya_pendiente") {
     alert("Ya hay una solicitud pendiente con alguno de estos turnos.");
+  } else if (resultado === "tope_cambios") {
+    alert("Llegaste al límite de 3 cambios con otra persona por mes. Si necesitás otro cambio, consultá con la coordinación.");
   } else if (resultado === "solo_suisas_entre_meses") {
     alert("Los cambios con turnos de meses distintos solo se pueden hacer entre personal de SUISAS.");
   } else if (resultado === "licencia_solicitante") {
