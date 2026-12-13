@@ -2448,11 +2448,11 @@ document.getElementById('btn-cancelar-carga-planilla').addEventListener('click',
 // ---------------------------------------------------------
 // Descargar planilla pública en Excel (16 hojas), replicando
 // EXACTAMENTE lo que ve el suplente: nombres, LIBRE, SUISAS,
-// X en huecos vacíos de día hábil, FOTOG oculto, gris de fin
+// X en huecos vacíos de día hábil, FOTOG incluida, gris de fin
 // de semana/feriado (excepción BSE), negrita y bordes.
 // ---------------------------------------------------------
-const SECTORES_EXPORT = ["BQ","BSE","CCA","CENDYTMA","DENSITO","EMERG","GREMCA",
-  "GUARDIA","POLI","RESO","RETEN","SOLY","TC","TRAUMA","UCAL"]; // sin FOTOG
+const SECTORES_EXPORT = ["BQ","BSE","CCA","CENDYTMA","DENSITO","EMERG","FOTOG","GREMCA",
+  "GUARDIA","POLI","RESO","RETEN","SOLY","TC","TRAUMA","UCAL"]; // 16 hojas, FOTOG incluida (11 dic 2026)
 
 document.getElementById("btn-descargar-planilla").addEventListener("click", async () => {
   const msg = document.getElementById("descarga-planilla-msg");
@@ -2593,6 +2593,9 @@ function exportarHojaSector(wb, sectorNombre, estructura, turnos, mesExport) {
             fillColor = VERDE;
           } else if (turno.nombre_externo === "SUISAS_DIRECTO") {
             contenido = "SUISAS"; fillColor = AZUL; fontColor = AZUL_TXT;
+          } else if (sectorNombre === "FOTOG") {
+            // FOTOG es solo informativa: nunca se ofrece, el casillero vacante queda en blanco.
+            contenido = "";
           } else {
             contenido = "LIBRE"; fillColor = AMARILLO; fontColor = AMARILLO_TXT; bold = true;
           }
