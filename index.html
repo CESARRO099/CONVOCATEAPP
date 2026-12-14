@@ -3415,7 +3415,7 @@ async function __inner_vacIdx() {
   const loteId = (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID()
     : "lote-" + Date.now() + "-" + Math.random().toString(36).slice(2);
 
-  let enviados = 0, yaPendientes = 0, mesNoPublicado = 0, topeLiberaciones = 0, errores = 0;
+  let enviados = 0, yaPendientes = 0, mesNoPublicado = 0, topeLiberaciones = 0, mismoDia = 0, errores = 0;
   for (const t of turnosASolicitar) {
     let resultado;
     try {
@@ -3433,6 +3433,7 @@ async function __inner_vacIdx() {
     else if (resultado === "ya_pendiente") yaPendientes++;
     else if (resultado === "mes_no_publicado") mesNoPublicado++;
     else if (resultado === "tope_liberaciones") topeLiberaciones++;
+    else if (resultado === "mismo_dia") mismoDia++;
     else errores++;
   }
 
@@ -3456,6 +3457,11 @@ async function __inner_vacIdx() {
     alert("Aún no se pueden realizar cambios en la convocatoria de este mes.");
     return;
   }
+  // Libre particular / rechazo de convocatoria: solo hasta el dia anterior a la actividad.
+  if (mismoDia && !enviados && !yaPendientes && !errores && !mesNoPublicado && !topeLiberaciones) {
+    alert("El libre particular y el rechazo de convocatoria se piden hasta el día anterior a la actividad. No se pueden hacer el mismo día. Si es urgente, consultá con la coordinación.");
+    return;
+  }
   // Tope mensual (desde enero 2027): 2 liberaciones por "Libre particular" o "Rechazo de convocatoria" por mes.
   if (topeLiberaciones && !enviados && !yaPendientes && !errores && !mesNoPublicado) {
     alert("Llegaste al límite de 2 liberaciones de turno por mes por libre particular o rechazo de convocatoria. Si necesitás dejar este turno, consultá con la coordinación.");
@@ -3465,6 +3471,7 @@ async function __inner_vacIdx() {
   if (mesNoPublicado) mensaje += ` ${mesNoPublicado} quedaron afuera porque su mes todavía no está publicado.`;
   if (yaPendientes) mensaje += ` ${yaPendientes} ya tenían un pedido pendiente.`;
   if (topeLiberaciones) mensaje += ` ${topeLiberaciones} quedaron afuera porque llegaste al límite de 2 liberaciones por mes por libre particular o rechazo de convocatoria. Consultá con la coordinación.`;
+  if (mismoDia) mensaje += ` ${mismoDia} quedaron afuera porque eran de hoy: se piden hasta el día anterior. Consultá con la coordinación.`;
   if (errores) mensaje += ` ${errores} no se pudieron enviar (revisá tu conexión y volvé a intentar con esas).`;
   if (estadoAviso === "fuera_de_horario") mensaje += ` Como es fuera de horario (21:00 a 08:00), el aviso a tus compañeros sale solo a las 08:00.`;
   else if (estadoAviso === "dudoso") mensaje += ` No pudimos confirmar el aviso a tus compañeros; el sistema lo reintenta solo cada pocos minutos. Si en un rato nadie se enteró, avisale al coordinador.`;
