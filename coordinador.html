@@ -2067,6 +2067,45 @@ function planillaCeldaTexto(cell) {
   return v;
 }
 
+// NUEVO (15 dic 2026): columnas agregadas por refuerzos (RESO 1,5T, 8 A 12, densitometria 16 A 20).
+// Para RESO las columnas se identifican por el TEXTO del encabezado, asi funciona igual con el
+// diseno viejo, el de diciembre y el de enero a marzo 2027. Si no se reconoce, se usa el mapa fijo.
+const PLANILLA_RESO_ENCABEZADOS = {
+  '7:30A11:30': 51, '11:30A15:30': 52, '12A16(1.5T)': 53, '15:30A19:30': 54, '16A20(1.5T)': 55,
+  '19:30A23:30': 56, '8A12': 101, '8A14': 57, '8A14POLI': 91, '8A14(1.5T)': 102,
+  '14A20': 58, '14A20POLI': 92, '14A20(1.5T)': 103, '20A24': 59,
+};
+function planillaNormEncabezado(v) {
+  if (typeof v !== 'string') return null;
+  return v.toUpperCase().replace(/\s+/g, '').replace(/,/g, '.');
+}
+function planillaColMapDe(worksheet, sector) {
+  const base = PLANILLA_COL_MAP[sector];
+  const meta = PLANILLA_SECTOR_META[sector];
+  if (!meta || !base) return base;
+  const leerEncabezado = (idx) => {
+    for (let r = 1; r < meta.minRow; r++) {
+      const t = planillaNormEncabezado(planillaCeldaTexto(worksheet.getRow(r).getCell(idx + 1)));
+      if (t && /^\d/.test(t)) return t;
+    }
+    return null;
+  };
+  if (sector === 'RESO') {
+    const detectado = {};
+    for (let idx = 2; idx <= 16; idx++) {
+      const t = leerEncabezado(idx);
+      if (t && PLANILLA_RESO_ENCABEZADOS[t] !== undefined) detectado[idx] = PLANILLA_RESO_ENCABEZADOS[t];
+    }
+    return Object.keys(detectado).length >= 6 ? detectado : base;
+  }
+  if (sector === 'DENSITO') {
+    // columna extra "16 A 20" a la derecha de "12 A 16" (franja 105)
+    if (leerEncabezado(4) === '16A20') return { ...base, 4: 105 };
+    return base;
+  }
+  return base;
+}
+
 // NUEVO (11 nov 2026, auditoria): las columnas de cada sector estan fijas en PLANILLA_COL_MAP.
 // Si la planilla de un mes viene con una columna de mas o de menos, todo se correria en silencio
 // (paso con RESO de enero). Antes de cargar se compara el horario escrito en el encabezado de cada
@@ -2074,7 +2113,7 @@ function planillaCeldaTexto(cell) {
 function planillaVerificarEncabezados(worksheet, sector, franjasPorId) {
   const avisos = [];
   const meta = PLANILLA_SECTOR_META[sector];
-  const colMap = PLANILLA_COL_MAP[sector];
+  const colMap = planillaColMapDe(worksheet, sector);
   if (!meta || !colMap || !franjasPorId) return avisos;
   const re = /(\d{1,2})(?::(\d{2}))?\s*A\s*(\d{1,2})(?::(\d{2}))?/i;
   for (const [idxStr, franjaId] of Object.entries(colMap)) {
@@ -2100,7 +2139,7 @@ function planillaVerificarEncabezados(worksheet, sector, franjasPorId) {
 
 function planillaParseSector(worksheet, sector, anio, mes, perfiles) {
   const meta = PLANILLA_SECTOR_META[sector];
-  const colMap = PLANILLA_COL_MAP[sector];
+  const colMap = planillaColMapDe(worksheet, sector);
   const turnos = [];
   const issues = [];
 
@@ -2110,7 +2149,7 @@ function planillaParseSector(worksheet, sector, anio, mes, perfiles) {
     if (!Number.isInteger(day) || day < 1 || day > 31) return;
     const fecha = `${anio}-${String(mes).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
-    for (const [idxStr, franjaId] of Object.entries(colMap)) {
+    for (const [idxStr, franjaIdBase] of Object.entries(colMap)) {
       const idx = parseInt(idxStr, 10);
       let val = planillaCeldaTexto(row.getCell(idx + 1));
       if (val === null || val === undefined) continue;
@@ -2119,6 +2158,9 @@ function planillaParseSector(worksheet, sector, anio, mes, perfiles) {
 
       const valStr = String(val).trim();
       const valUpper = valStr.toUpperCase();
+      // NUEVO (15 dic 2026): en TC, desde enero 2027, el 12 A 16 de los sabados es el refuerzo (franja 104)
+      let franjaId = franjaIdBase;
+      if (sector === 'TC' && idx === 4 && (anio > 2027 || (anio === 2027 && mes >= 1)) && new Date(anio, mes - 1, day).getDay() === 6) franjaId = 104;
 
       if (valUpper === 'CUBRIR' || valUpper === 'LIBRE') {
         turnos.push({ fecha, franja_horaria_id: franjaId, persona_id: null, es_titular: false, origen_vacante: 'planilla', nombre_externo: null, col_excel: idx, sector, texto: valStr });
@@ -2242,9 +2284,9 @@ function planillaGenerarHojaVisual(worksheet, sector, anio, mes) {
 
   const PLANILLA_VISUAL_CONST = {
     BQ: [[1,2,3,4,5,6,7,8,9,10],12], BSE: [[1,2,3,4,5,6],6], CCA: [[1,2,3,4],4],
-    CENDYTMA: [[1,2,3,4,6,7,8,9,10],10], DENSITO: [[1,2,3],3], EMERG: [[1,2,3,4,5,6],8],
+    CENDYTMA: [[1,2,3,4,6,7,8,9,10],10], DENSITO: [[1,2,3,4],4], EMERG: [[1,2,3,4,5,6],8],
     FOTOG: [[1,2,3,4,5],5], GREMCA: [[1,2],2], GUARDIA: [[1,2,3,4,5],7],
-    POLI: [[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],16], RESO: [[1,2,3,4,5,6,7,8,9,10,11,12],12],
+    POLI: [[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],16], RESO: [[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],15],
     RETEN: [[1,2,3,4,5,6,7],7], SOLY: [[1,2,3,4,5,6],6], TC: [[1,2,3,4,5,6,7,8,9,10,17,18,19,20],16],
     TRAUMA: [[1,2,3,4],4], UCAL: [[1,2,3,4],4],
   };
