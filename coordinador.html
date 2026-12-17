@@ -1303,9 +1303,66 @@ function renderGrillaCoord() {
     if (t.col_excel != null) porCelda[`${dia}-${t.col_excel}`] = t;
   }
 
+  // NUEVO (17 dic 2026, a pedido de Cesar): tabla "COBERTURA POR NOVOA" tambien en el
+  // panel, igual que en la vista publica (index.html): debajo de las notas de la hoja
+  // de GUARDIA, columnas Dia / Horario / Apellido, armada con los turnos LACTANCIA.
+  let novoa = null; // { r, c, rowspan, colspan, html }
+  if (coordSectorActual === "GUARDIA") {
+    const lactancia = coordTurnos
+      .filter(t => (t.franjas_horarias?.nombre || "").trim().toUpperCase().startsWith("LACTANCIA"))
+      .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id);
+    if (lactancia.length) {
+      let cNota = null, rUltNota = first_day_row - 1;
+      for (let r = first_day_row; r < Math.min(first_day_row + 20, filas.length); r++) {
+        for (let c = dia_col + 5; c < totalCols; c++) {
+          if (String(filas[r][c]?.v ?? "").trim()) {
+            if (cNota === null || c < cNota) cNota = c;
+            if (r > rUltNota) rUltNota = r;
+          }
+        }
+      }
+      if (cNota === null) cNota = Math.max(dia_col + 5, totalCols - 2);
+      const rAncla = rUltNota + 2;
+      const filasBloque = lactancia.length + 2;
+      if (rAncla + filasBloque <= filas.length) {
+        const bd = "border:var(--bw,1px) solid #000;";
+        let tn = `<table style="border-collapse:collapse;width:100%;font-size:0.72rem;"><tbody>`;
+        tn += `<tr><td colspan="3" style="${bd}font-weight:700;text-align:center;">COBERTURA POR NOVOA</td></tr>`;
+        tn += `<tr><td style="${bd}font-weight:700;">Día</td><td style="${bd}font-weight:700;">Horario</td><td style="${bd}font-weight:700;">Apellido</td></tr>`;
+        for (const t of lactancia) {
+          const diaN = Number(t.fecha.slice(8, 10));
+          const horario = (t.franjas_horarias.nombre || "").replace(/^\s*LACTANCIA\s*/i, "").trim();
+          let cont, bgN = "";
+          if (t.persona_id) {
+            cont = t.perfiles
+              ? sinTildes(t.perfiles.apellido || "").toUpperCase() + (t.perfiles.empresa === "SUISAS" ? " (S)" : "")
+              : "ASIGNADO";
+            bgN = "background:#E3F0E8;";
+          } else if (t.nombre_externo) {
+            cont = sinTildes(t.nombre_externo).toUpperCase();
+          } else {
+            cont = "LIBRE";
+            bgN = "background:#FFF9C4;color:#7B6000;font-weight:700;";
+          }
+          tn += `<tr><td style="${bd}text-align:center;">${diaN}</td><td style="${bd}">${escHtml(horario)}</td><td style="${bd}${bgN}text-align:center;">${escHtml(cont)}</td></tr>`;
+        }
+        tn += `</tbody></table>`;
+        novoa = { r: rAncla, c: cNota, rowspan: filasBloque, colspan: totalCols - cNota, html: tn };
+      }
+    }
+  }
+
   const mergeMap = {};
   const skip = new Set();
+  if (novoa) {
+    mergeMap[`${novoa.r}-${novoa.c}`] = { rowspan: novoa.rowspan, colspan: novoa.colspan };
+    for (let r = novoa.r; r < novoa.r + novoa.rowspan; r++)
+      for (let c = novoa.c; c < novoa.c + novoa.colspan; c++)
+        if (!(r === novoa.r && c === novoa.c)) skip.add(`${r}-${c}`);
+  }
   for (const m of merges) {
+    // combinaciones vacias que caen dentro del bloque de Novoa: se ignoran
+    if (novoa && m.r1-1 >= novoa.r && m.r2-1 < novoa.r + novoa.rowspan && m.c1-1 >= novoa.c) continue;
     mergeMap[`${m.r1-1}-${m.c1-1}`] = { rowspan: m.r2-m.r1+1, colspan: m.c2-m.c1+1 };
     for (let r = m.r1-1; r <= m.r2-1; r++)
       for (let c = m.c1-1; c <= m.c2-1; c++)
@@ -1326,6 +1383,10 @@ function renderGrillaCoord() {
       const celda = filas[r][c];
       const span = mergeMap[`${r}-${c}`];
       const attrs = span ? ` rowspan="${span.rowspan}" colspan="${span.colspan}"` : "";
+      if (novoa && r === novoa.r && c === novoa.c) {
+        html += `<td${attrs} style="border:none;vertical-align:top;padding:0;background:#fff;">${novoa.html}</td>`;
+        continue;
+      }
       const bd = celda.bd;
       const esEnc = r < first_day_row;
       const borde = esEnc ? "border:none;" :
@@ -2586,8 +2647,45 @@ function exportarHojaSector(wb, sectorNombre, estructura, turnos, mesExport) {
     }
   }
 
+  // NUEVO (17 dic 2026, a pedido de Cesar): la descarga para RRHH tambien lleva la tabla
+  // "COBERTURA POR NOVOA" (Dia / Horario / Apellido) debajo de las notas de GUARDIA,
+  // igual que en la app.
+  let novoaX = null; // { r, c, filas: [[dia, horario, apellido, tipo]] }
+  if (sectorNombre === "GUARDIA") {
+    const lact = turnos
+      .filter(t => (t.franjas_horarias?.nombre || "").trim().toUpperCase().startsWith("LACTANCIA"))
+      .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id);
+    if (lact.length) {
+      let cNota = null, rUltNota = first_day_row - 1;
+      for (let r = first_day_row; r < Math.min(first_day_row + 20, filas.length); r++) {
+        for (let c = dia_col + 5; c < totalCols; c++) {
+          if (String(filas[r][c]?.v ?? "").trim()) {
+            if (cNota === null || c < cNota) cNota = c;
+            if (r > rUltNota) rUltNota = r;
+          }
+        }
+      }
+      if (cNota === null) cNota = Math.max(dia_col + 5, totalCols - 3);
+      const rAncla = rUltNota + 2;
+      if (rAncla + lact.length + 2 <= filas.length && cNota + 3 <= totalCols) {
+        novoaX = { r: rAncla, c: cNota, filas: lact.map(t => {
+          let ap, tipo = "";
+          if (t.persona_id) {
+            ap = t.perfiles ? sinTildes(t.perfiles.apellido || "").toUpperCase() + (t.perfiles.empresa === "SUISAS" ? " (S)" : "") : "ASIGNADO";
+            tipo = "ok";
+          } else if (t.nombre_externo) {
+            ap = sinTildes(t.nombre_externo).toUpperCase();
+          } else { ap = "LIBRE"; tipo = "libre"; }
+          return [Number(t.fecha.slice(8, 10)), (t.franjas_horarias.nombre || "").replace(/^\s*LACTANCIA\s*/i, "").trim(), ap, tipo];
+        }) };
+      }
+    }
+  }
+  const enBloqueNovoa = (r1, r2, c1) => novoaX && r1 >= novoaX.r && r2 < novoaX.r + novoaX.filas.length + 2 && c1 >= novoaX.c;
+
   const skip = new Set();
   for (const m of merges) {
+    if (enBloqueNovoa(m.r1 - 1, m.r2 - 1, m.c1 - 1)) continue;
     for (let r = m.r1 - 1; r <= m.r2 - 1; r++)
       for (let c = m.c1 - 1; c <= m.c2 - 1; c++)
         if (!(r === m.r1 - 1 && c === m.c1 - 1)) skip.add(`${r}-${c}`);
@@ -2699,7 +2797,36 @@ function exportarHojaSector(wb, sectorNombre, estructura, turnos, mesExport) {
   }
 
   for (const m of merges) {
+    if (enBloqueNovoa(m.r1 - 1, m.r2 - 1, m.c1 - 1)) continue;
     ws.mergeCells(m.r1, m.c1, m.r2, m.c2);
+  }
+
+  if (novoaX) {
+    const thin = { style: "thin" };
+    const box = { top: thin, bottom: thin, left: thin, right: thin };
+    const put = (r, c, v, opt = {}) => {
+      const cell = ws.getCell(r + 1, c + 1);
+      cell.value = v;
+      cell.border = box;
+      cell.alignment = { horizontal: opt.left ? "left" : "center", vertical: "middle" };
+      cell.font = opt.bold ? { bold: true, color: opt.font ? { argb: opt.font } : undefined } : (opt.font ? { color: { argb: opt.font } } : undefined);
+      cell.fill = opt.fill ? { type: "pattern", pattern: "solid", fgColor: { argb: opt.fill } } : { type: "pattern", pattern: "none" };
+    };
+    const { r, c } = novoaX;
+    put(r, c, "COBERTURA POR NOVOA", { bold: true });
+    put(r, c + 1, ""); put(r, c + 2, "");
+    ws.mergeCells(r + 1, c + 1, r + 1, c + 3);
+    put(r + 1, c, "Día", { bold: true, left: true });
+    put(r + 1, c + 1, "Horario", { bold: true, left: true });
+    put(r + 1, c + 2, "Apellido", { bold: true, left: true });
+    novoaX.filas.forEach(([d, h, ap, tipo], i) => {
+      const rr = r + 2 + i;
+      put(rr, c, d);
+      put(rr, c + 1, h, { left: true });
+      if (tipo === "ok") put(rr, c + 2, ap, { fill: VERDE });
+      else if (tipo === "libre") put(rr, c + 2, ap, { fill: AMARILLO, font: AMARILLO_TXT, bold: true });
+      else put(rr, c + 2, ap);
+    });
   }
 }
 
