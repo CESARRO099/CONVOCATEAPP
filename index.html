@@ -752,6 +752,35 @@
   <div class="cvt-iris-hole"></div>
   <div class="cvt-grain"></div>
   <div class="cvt-glow"></div>
+  <canvas id="cvt-nieve" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;"></canvas>
+  <script>
+    /* Nieve cayendo en la pantalla de bienvenida (solo en época navideña) */
+    (function(){
+      if (!window.cvtNavidad) return;
+      var cv = document.getElementById('cvt-nieve'), sp = document.getElementById('cvt-splash');
+      if (!cv || !cv.getContext) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      var ctx = cv.getContext('2d'), w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, 2), copos = [], t = 0;
+      function medir(){ w = sp.clientWidth; h = sp.clientHeight; cv.width = w*dpr; cv.height = h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); }
+      function nuevo(arriba){ var r = 1 + Math.random()*3; return { x: Math.random()*w, y: arriba ? -10 : Math.random()*h, r: r, v: 0.4 + r*0.28, d: Math.random()*6.28, a: 0.35 + Math.random()*0.5 }; }
+      medir(); window.addEventListener('resize', medir);
+      var n = Math.round(Math.min(140, Math.max(60, w*h/9000)));
+      for (var i=0;i<n;i++) copos.push(nuevo(false));
+      function paso(){
+        if (sp.style.display === 'none') { window.removeEventListener('resize', medir); return; }
+        t += 0.012; ctx.clearRect(0,0,w,h);
+        for (var i=0;i<copos.length;i++){
+          var c = copos[i]; c.y += c.v; c.x += Math.sin(t + c.d) * 0.5;
+          if (c.y > h + 6) copos[i] = c = nuevo(true);
+          if (c.x > w + 6) c.x = -6; else if (c.x < -6) c.x = w + 6;
+          ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 6.2832);
+          ctx.fillStyle = 'rgba(255,255,255,' + c.a + ')'; ctx.fill();
+        }
+        requestAnimationFrame(paso);
+      }
+      requestAnimationFrame(paso);
+    })();
+  </script>
   <div class="cvt-content" id="cvt-content">
     <img class="cvt-logo" src="./icon.png" alt="" width="120" height="120" decoding="async">
     <script>
