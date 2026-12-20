@@ -756,7 +756,8 @@
   <script>
     /* Nieve cayendo en la pantalla de bienvenida (solo en época navideña) */
     (function(){
-      if (!window.cvtNavidad) return;
+      var _f = new Date(), _m = _f.getMonth()+1, _d = _f.getDate();
+      if (!(_m === 12 || (_m === 1 && _d <= 6))) return;
       var cv = document.getElementById('cvt-nieve'), sp = document.getElementById('cvt-splash');
       if (!cv || !cv.getContext) return;
       if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
