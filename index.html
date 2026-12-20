@@ -650,6 +650,7 @@
     filter:drop-shadow(0 6px 22px rgba(191,227,240,.28)) drop-shadow(0 0 14px rgba(201,162,39,.22));
     animation:cvtLogoIn 1.1s cubic-bezier(.2,.8,.2,1) .9s forwards;
   }
+  .cvt-logo.navidad{ width:clamp(85px,17.6vh,139px); aspect-ratio:auto; }
   @keyframes cvtLogoIn{
     from{ opacity:0; transform:translateY(12px) scale(.86); }
     to{ opacity:1; transform:translateY(0) scale(1); }
@@ -753,6 +754,12 @@
   <div class="cvt-glow"></div>
   <div class="cvt-content" id="cvt-content">
     <img class="cvt-logo" src="./icon.png" alt="" width="120" height="120" decoding="async">
+    <script>
+      /* Gorrito navideño en el logo: solo del 1/12 al 6/1 (hora del dispositivo) */
+      window.cvtNavidad = (function(){ var d=new Date(), m=d.getMonth()+1, n=d.getDate(); return m===12 || (m===1 && n<=6); })();
+      window.cvtLogoSrc = window.cvtNavidad ? "./icon-navidad.png" : "./icon.png";
+      if (window.cvtNavidad) { var _l=document.currentScript.previousElementSibling; _l.src=window.cvtLogoSrc; _l.classList.add("navidad"); _l.removeAttribute("width"); _l.removeAttribute("height"); }
+    </script>
     <p class="cvt-eyebrow">Servicio de Imagenología</p>
     <h1 class="cvt-title" id="cvt-title"></h1>
     <div class="cvt-divider"></div>
@@ -1619,7 +1626,7 @@ personaSelect.addEventListener("change", async (e) => {
     document.getElementById("bienvenida-wrap").style.display = "none";
     const h = document.getElementById("header-top");
     h.style.display = "";
-    h.innerHTML = `<img class="logo" src="./icon.png" alt="ConvocaTE" style="max-width:48px;"><p>Servicio de Imagenología</p>`;
+    h.innerHTML = `<img class="logo" src="${window.cvtLogoSrc || "./icon.png"}" alt="ConvocaTE" style="max-width:${window.cvtNavidad ? 56 : 48}px;"><p>Servicio de Imagenología</p>`;
     // NUEVO (11 ago 2026): "Cambiar de usuario" se movio de header-top a la
     // fila de "Elegí tu nombre" (misma fila, alineado a la derecha), para
     // que quede mas visible y en un solo lugar en vez de apilado debajo
