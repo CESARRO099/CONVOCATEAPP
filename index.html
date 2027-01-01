@@ -754,28 +754,42 @@
   <div class="cvt-glow"></div>
   <canvas id="cvt-nieve" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;"></canvas>
   <script>
-    /* Nieve cayendo en la pantalla de bienvenida (solo en época navideña) */
+    /* Confeti y destellos en la pantalla de bienvenida (solo en época de Año Nuevo: 31/12 al 6/1) */
     (function(){
       var _f = new Date(), _m = _f.getMonth()+1, _d = _f.getDate();
-      if (!(_m === 12 || (_m === 1 && _d <= 6))) return;
+      if (!((_m === 12 && _d >= 31) || (_m === 1 && _d <= 6))) return;
       var cv = document.getElementById('cvt-nieve'), sp = document.getElementById('cvt-splash');
       if (!cv || !cv.getContext) return;
       if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      var ctx = cv.getContext('2d'), w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, 2), copos = [], t = 0;
+      var ctx = cv.getContext('2d'), w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, 2), piezas = [], t = 0;
+      var cols = ['201,162,39','244,208,92','255,255,255','214,60,60','120,170,235'];
       function medir(){ w = sp.clientWidth; h = sp.clientHeight; cv.width = w*dpr; cv.height = h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); }
-      function nuevo(arriba){ var r = 1 + Math.random()*3; return { x: Math.random()*w, y: arriba ? -10 : Math.random()*h, r: r, v: 0.4 + r*0.28, d: Math.random()*6.28, a: 0.35 + Math.random()*0.5 }; }
+      function nuevo(arriba){
+        var brillo = Math.random() < 0.3, r = brillo ? 1.5 + Math.random()*2.5 : 3 + Math.random()*4;
+        return { x: Math.random()*w, y: arriba ? -10 : Math.random()*h, r: r, brillo: brillo,
+                 v: brillo ? 0.25 + Math.random()*0.35 : 0.6 + Math.random()*0.9, d: Math.random()*6.28,
+                 g: (Math.random()-0.5)*0.08, ang: Math.random()*6.28, c: cols[Math.floor(Math.random()*cols.length)],
+                 a: 0.55 + Math.random()*0.4 };
+      }
       medir(); window.addEventListener('resize', medir);
-      var n = Math.round(Math.min(140, Math.max(60, w*h/9000)));
-      for (var i=0;i<n;i++) copos.push(nuevo(false));
+      var n = Math.round(Math.min(110, Math.max(50, w*h/11000)));
+      for (var i=0;i<n;i++) piezas.push(nuevo(false));
       function paso(){
         if (sp.style.display === 'none') { window.removeEventListener('resize', medir); return; }
         t += 0.012; ctx.clearRect(0,0,w,h);
-        for (var i=0;i<copos.length;i++){
-          var c = copos[i]; c.y += c.v; c.x += Math.sin(t + c.d) * 0.5;
-          if (c.y > h + 6) copos[i] = c = nuevo(true);
-          if (c.x > w + 6) c.x = -6; else if (c.x < -6) c.x = w + 6;
-          ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 6.2832);
-          ctx.fillStyle = 'rgba(255,255,255,' + c.a + ')'; ctx.fill();
+        for (var i=0;i<piezas.length;i++){
+          var c = piezas[i]; c.y += c.v; c.x += Math.sin(t + c.d) * 0.6; c.ang += c.g;
+          if (c.y > h + 10) piezas[i] = c = nuevo(true);
+          if (c.x > w + 10) c.x = -10; else if (c.x < -10) c.x = w + 10;
+          if (c.brillo) {
+            var al = c.a * (0.5 + 0.5*Math.sin(t*6 + c.d));
+            ctx.save(); ctx.translate(c.x, c.y); ctx.fillStyle = 'rgba(' + c.c + ',' + al + ')';
+            ctx.beginPath(); ctx.moveTo(0,-c.r*1.8); ctx.lineTo(c.r*0.4,-c.r*0.4); ctx.lineTo(c.r*1.8,0); ctx.lineTo(c.r*0.4,c.r*0.4);
+            ctx.lineTo(0,c.r*1.8); ctx.lineTo(-c.r*0.4,c.r*0.4); ctx.lineTo(-c.r*1.8,0); ctx.lineTo(-c.r*0.4,-c.r*0.4); ctx.closePath(); ctx.fill(); ctx.restore();
+          } else {
+            ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.ang + t*2); ctx.scale(1, Math.abs(Math.cos(t*3 + c.d)) * 0.8 + 0.2);
+            ctx.fillStyle = 'rgba(' + c.c + ',' + c.a + ')'; ctx.fillRect(-c.r, -c.r*0.45, c.r*2, c.r*0.9); ctx.restore();
+          }
         }
         requestAnimationFrame(paso);
       }
@@ -785,10 +799,9 @@
   <div class="cvt-content" id="cvt-content">
     <img class="cvt-logo" src="./icon.png" alt="" width="120" height="120" decoding="async">
     <script>
-      /* Gorrito navideño en el logo: solo del 1/12 al 6/1 (hora del dispositivo) */
-      window.cvtNavidad = (function(){ var d=new Date(), m=d.getMonth()+1, n=d.getDate(); return m===12 || (m===1 && n<=6); })();
-      window.cvtLogoSrc = window.cvtNavidad ? "./icon-navidad.png" : "./icon.png";
-      if (window.cvtNavidad) { var _l=document.currentScript.previousElementSibling; _l.src=window.cvtLogoSrc; _l.classList.add("navidad"); _l.removeAttribute("width"); _l.removeAttribute("height"); }
+      /* Sin gorrito en el logo (se sacó el de Navidad; César no quiere gorro). Se mantiene cvtNavidad=false por compatibilidad con el header. */
+      window.cvtNavidad = false;
+      window.cvtLogoSrc = "./icon.png";
     </script>
     <p class="cvt-eyebrow">Servicio de Imagenología</p>
     <h1 class="cvt-title" id="cvt-title"></h1>
