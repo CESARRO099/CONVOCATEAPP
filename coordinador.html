@@ -728,7 +728,7 @@ function renderMesConvCoord() {
 
 async function fijarMesConvocatoriaCoord() {
   const mes = MES_COORD;
-  if (!confirm(`¿Fijar ${nombreMesEsCoord(mes)} como la convocatoria en curso? Es el mes que van a ver todos los suplentes al abrir la app.`)) return;
+  if (!(await confirmCoord(`¿Fijar ${nombreMesEsCoord(mes)} como la convocatoria en curso? Es el mes que van a ver todos los suplentes al abrir la app.`))) return;
   try {
     const r = await sbCoord("rpc/coordinador_fijar_mes_convocatoria", { method: "POST", body: JSON.stringify({ p_password_coordinador: coordPassword, p_mes: mes }) });
     if (r === "ok") { MES_CONV_COORD = mes; renderMesConvCoord(); }
@@ -813,6 +813,33 @@ function sinDobleClicCoord(fn) {
     try { return await fn.apply(this, args); }
     finally { accionCeldaEnCursoCoord = false; }
   };
+}
+
+// Confirmación propia dentro de la página: el confirm() del navegador puede estar bloqueado
+// (app instalada, ventanas desactivadas) y entonces devuelve "no" sin mostrar nada.
+function confirmCoord(mensaje) {
+  return new Promise(resolve => {
+    const fondo = document.createElement("div");
+    fondo.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;";
+    const caja = document.createElement("div");
+    caja.style.cssText = "background:#fff;color:#222;max-width:420px;width:100%;border-radius:12px;padding:20px;box-shadow:0 8px 30px rgba(0,0,0,0.3);font-family:inherit;";
+    const msg = document.createElement("div");
+    msg.style.cssText = "white-space:pre-wrap;font-size:15px;line-height:1.4;margin-bottom:16px;";
+    msg.textContent = mensaje;
+    const fila = document.createElement("div");
+    fila.style.cssText = "display:flex;gap:10px;justify-content:flex-end;";
+    const mk = (txt, ok) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = txt;
+      b.style.cssText = "padding:9px 16px;border-radius:8px;border:1px solid #bbb;font-size:15px;cursor:pointer;" + (ok ? "background:#1a56db;color:#fff;border-color:#1a56db;" : "background:#f3f3f3;color:#222;");
+      b.addEventListener("click", () => { fondo.remove(); resolve(ok); });
+      return b;
+    };
+    fila.appendChild(mk("Cancelar", false));
+    fila.appendChild(mk("Aceptar", true));
+    caja.appendChild(msg); caja.appendChild(fila); fondo.appendChild(caja);
+    document.body.appendChild(fondo);
+  });
 }
 
 async function cargarPersonasCoord() {
@@ -1236,7 +1263,7 @@ async function deshacerCargarLista() {
 async function deshacerUnCambio(btn) {
   const id = Number(btn.dataset.id);
   if (!id) return;
-  if (!confirm(`¿Deshacer este cambio?\n\n${btn.dataset.resumen}\n\nLa actividad vuelve a quedar como estaba antes. Si a alguien ya se le había enviado su actividad del mes por correo, puede recibir un correo de corrección.`)) return;
+  if (!(await confirmCoord(`¿Deshacer este cambio?\n\n${btn.dataset.resumen}\n\nLa actividad vuelve a quedar como estaba antes. Si a alguien ya se le había enviado su actividad del mes por correo, puede recibir un correo de corrección.`))) return;
   btn.disabled = true;
   let res;
   try {
@@ -1652,7 +1679,7 @@ document.getElementById("coord-btn-asignar").addEventListener("click", sinDobleC
         body: JSON.stringify({ p_turno_id: celdaSeleccionada.turnoId, p_persona_id: personaId, p_password_coordinador: coordPassword })
       });
       if (resultado === "superposicion") {
-        if (!confirm("Esa persona ya tiene actividad asignada ese día. ¿Asignar igual?")) return;
+        if (!(await confirmCoord("Esa persona ya tiene actividad asignada ese día. ¿Asignar igual?"))) return;
         resultado = await sbCoord(`rpc/coordinador_asignar_turno_existente`, {
           method: "POST",
           body: JSON.stringify({ p_turno_id: celdaSeleccionada.turnoId, p_persona_id: personaId, p_password_coordinador: coordPassword, p_forzar: true })
@@ -1682,7 +1709,7 @@ document.getElementById("coord-btn-asignar").addEventListener("click", sinDobleC
 }));
 
 document.getElementById("coord-btn-desactivar").addEventListener("click", sinDobleClicCoord(async () => {
-  if (!confirm("¿Seguro que querés quitar esta celda de la convocatoria?")) return;
+  if (!(await confirmCoord("¿Seguro que querés quitar esta celda de la convocatoria?"))) return;
 
   try {
     if (celdaSeleccionada.turnoId) {
@@ -1711,7 +1738,7 @@ document.getElementById("coord-btn-desactivar").addEventListener("click", sinDob
 }));
 
 document.getElementById("coord-btn-marcar-x").addEventListener("click", sinDobleClicCoord(async () => {
-  if (!confirm("¿Marcar esta celda con X? No se va a convocar a nadie ahí.")) return;
+  if (!(await confirmCoord("¿Marcar esta celda con X? No se va a convocar a nadie ahí."))) return;
 
   try {
     if (celdaSeleccionada.turnoId) {
@@ -2425,9 +2452,9 @@ async function planillaProcesarArchivo(file) {
 
 async function planillaConfirmarCarga() {
   if (!planillaPendiente) return;
-  if (!confirm(`Vas a REEMPLAZAR todo ${planillaPendiente.mesTexto || 'el mes'} con lo de este Excel (turnos y planilla), incluidas las asignaciones hechas desde la app.\n\n¿Seguro que querés cargarlo?`)) return;
+  if (!(await confirmCoord(`Vas a REEMPLAZAR todo ${planillaPendiente.mesTexto || 'el mes'} con lo de este Excel (turnos y planilla), incluidas las asignaciones hechas desde la app.\n\n¿Seguro que querés cargarlo?`))) return;
   if (planillaPendiente.avisosEncabezado && planillaPendiente.avisosEncabezado.length > 0) {
-    if (!confirm(`OJO: ${planillaPendiente.avisosEncabezado.length} columna(s) no coinciden con el horario esperado:\n\n${planillaPendiente.avisosEncabezado.slice(0, 8).join('\n')}\n\nSi cargás así, esas actividades pueden quedar en el horario equivocado.\n\n¿Cargar igual?`)) return;
+    if (!(await confirmCoord(`OJO: ${planillaPendiente.avisosEncabezado.length} columna(s) no coinciden con el horario esperado:\n\n${planillaPendiente.avisosEncabezado.slice(0, 8).join('\n')}\n\nSi cargás así, esas actividades pueden quedar en el horario equivocado.\n\n¿Cargar igual?`))) return;
   }
   const btnConfirmar = document.getElementById('btn-confirmar-carga-planilla');
   const resumenEl = document.getElementById('planilla-preview-resumen');
