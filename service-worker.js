@@ -1,4 +1,4 @@
-const CACHE_NAME = "convocate-v5";
+const CACHE_NAME = "convocate-v6";
 const ASSETS = ["./manifest.json", "./icon.png"];
 self.addEventListener("install", (event) => {
   event.waitUntil(

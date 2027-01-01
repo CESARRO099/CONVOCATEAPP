@@ -754,29 +754,76 @@
   <div class="cvt-glow"></div>
   <canvas id="cvt-nieve" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;"></canvas>
   <script>
-    /* Nieve cayendo en la pantalla de bienvenida (solo en época navideña) */
+    /* Fuegos artificiales en la pantalla de bienvenida (solo 31/12 al 6/1): un cohete explota y escribe "FELIZ 2027" en el aire */
     (function(){
       var _f = new Date(), _m = _f.getMonth()+1, _d = _f.getDate();
-      if (!(_m === 12 || (_m === 1 && _d <= 6))) return;
+      if (!((_m === 12 && _d >= 31) || (_m === 1 && _d <= 6))) return;
       var cv = document.getElementById('cvt-nieve'), sp = document.getElementById('cvt-splash');
       if (!cv || !cv.getContext) return;
       if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      var ctx = cv.getContext('2d'), w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, 2), copos = [], t = 0;
-      function medir(){ w = sp.clientWidth; h = sp.clientHeight; cv.width = w*dpr; cv.height = h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); }
-      function nuevo(arriba){ var r = 1 + Math.random()*3; return { x: Math.random()*w, y: arriba ? -10 : Math.random()*h, r: r, v: 0.4 + r*0.28, d: Math.random()*6.28, a: 0.35 + Math.random()*0.5 }; }
-      medir(); window.addEventListener('resize', medir);
-      var n = Math.round(Math.min(140, Math.max(60, w*h/9000)));
-      for (var i=0;i<n;i++) copos.push(nuevo(false));
-      function paso(){
-        if (sp.style.display === 'none') { window.removeEventListener('resize', medir); return; }
-        t += 0.012; ctx.clearRect(0,0,w,h);
-        for (var i=0;i<copos.length;i++){
-          var c = copos[i]; c.y += c.v; c.x += Math.sin(t + c.d) * 0.5;
-          if (c.y > h + 6) copos[i] = c = nuevo(true);
-          if (c.x > w + 6) c.x = -6; else if (c.x < -6) c.x = w + 6;
-          ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 6.2832);
-          ctx.fillStyle = 'rgba(255,255,255,' + c.a + ')'; ctx.fill();
+      var ctx = cv.getContext('2d'), w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var cols = ['255,214,102','255,255,255','255,120,110','130,180,255','255,170,60'];
+      var cohetes = [], chispas = [], letras = [], puntosTexto = [], t0 = 0, proxTexto = 0, proxRandom = 0;
+      function medir(){ w = sp.clientWidth; h = sp.clientHeight; cv.width = w*dpr; cv.height = h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); armarTexto(); }
+      /* Muestrea los puntos de "FELIZ" / "2027" dibujados en un canvas oculto */
+      function armarTexto(){
+        var oc = document.createElement('canvas'), ow = Math.round(w), oh = Math.round(h*0.25);
+        oc.width = ow; oc.height = oh; var o = oc.getContext('2d');
+        var fs = Math.min(ow*0.22, oh*0.4);
+        o.fillStyle = '#fff'; o.textAlign = 'center'; o.textBaseline = 'middle';
+        o.font = '900 ' + fs + 'px "Arial Black", Impact, Arial, sans-serif';
+        o.fillText('FELIZ', ow/2, oh*0.25); o.fillText('2027', ow/2, oh*0.77);
+        var dat = o.getImageData(0,0,ow,oh).data, paso = Math.max(3, Math.round(fs/15)), y0 = h*0.045;
+        puntosTexto = [];
+        for (var y=0; y<oh; y+=paso) for (var x=0; x<ow; x+=paso) if (dat[(y*ow+x)*4+3] > 128) puntosTexto.push([x, y0 + y]);
+      }
+      function color(){ return cols[Math.floor(Math.random()*cols.length)]; }
+      function lanzar(tx, ty, tipo){ cohetes.push({ x: tx + (Math.random()-0.5)*40, y: h+6, tx: tx, ty: ty, v: Math.max(5, h/95), tipo: tipo, c: color() }); }
+      function explotar(c){
+        if (c.tipo === 'texto') {
+          var n = puntosTexto.length;
+          for (var i=0;i<n;i++) {
+            var p = puntosTexto[i], a = Math.random()*6.2832, r = Math.random()*30;
+            letras.push({ sx: c.x + Math.cos(a)*r, sy: c.y + Math.sin(a)*r, tx: p[0], ty: p[1], t: 0, c: (i%5===0) ? '255,255,255' : '255,214,102' });
+          }
+          for (var j=0;j<70;j++) { var b = Math.random()*6.2832, s = 1 + Math.random()*4; chispas.push({ x: c.x, y: c.y, vx: Math.cos(b)*s, vy: Math.sin(b)*s, a: 1, c: color() }); }
+        } else {
+          var k = 55 + Math.floor(Math.random()*30), col = color();
+          for (var m=0;m<k;m++) { var q = Math.random()*6.2832, v = 1 + Math.random()*3.6; chispas.push({ x: c.x, y: c.y, vx: Math.cos(q)*v, vy: Math.sin(q)*v, a: 1, c: Math.random()<0.25 ? '255,255,255' : col }); }
         }
+      }
+      medir(); window.addEventListener('resize', medir);
+      var ini = performance.now(); proxTexto = 900; proxRandom = 300;
+      var ultimo = ini;
+      function paso(ahora){
+        if (sp.style.display === 'none') { window.removeEventListener('resize', medir); return; }
+        var dt = Math.min(50, ahora - ultimo) / 16.67; ultimo = ahora; var ms = ahora - ini;
+        if (ms > proxTexto) { lanzar(w/2, h*0.16, 'texto'); proxTexto = ms + 11000; }
+        if (ms > proxRandom) { lanzar(w*(0.12 + Math.random()*0.76), h*(0.15 + Math.random()*0.35), 'normal'); proxRandom = ms + 700 + Math.random()*1100; }
+        ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,' + Math.min(0.5, 0.22*dt) + ')'; ctx.fillRect(0,0,w,h);
+        ctx.globalCompositeOperation = 'lighter';
+        var i;
+        for (i=cohetes.length-1;i>=0;i--) {
+          var c = cohetes[i]; c.y -= c.v*dt; c.x += (c.tx - c.x) * 0.02 * dt;
+          ctx.fillStyle = 'rgba(255,230,170,0.9)'; ctx.beginPath(); ctx.arc(c.x, c.y, 2, 0, 6.2832); ctx.fill();
+          if (c.y <= c.ty) { explotar(c); cohetes.splice(i,1); }
+        }
+        for (i=chispas.length-1;i>=0;i--) {
+          var s = chispas[i]; s.x += s.vx*dt; s.y += s.vy*dt; s.vy += 0.045*dt; s.vx *= 0.985; s.a -= 0.013*dt;
+          if (s.a <= 0) { chispas.splice(i,1); continue; }
+          ctx.fillStyle = 'rgba(' + s.c + ',' + s.a + ')'; ctx.beginPath(); ctx.arc(s.x, s.y, 1.8, 0, 6.2832); ctx.fill();
+        }
+        for (i=letras.length-1;i>=0;i--) {
+          var l = letras[i]; l.t += dt/16.67*0.016*16.67; /* segundos aprox: dt*16.67ms */
+          var seg = l.t, e, al;
+          if (seg < 1.3) { var u = seg/1.3; e = 1 - Math.pow(1-u, 3); al = 1; }
+          else { e = 1; var f = seg - 1.3; al = f < 3 ? 1 : 1 - (f-3)/1.2; }
+          if (al <= 0) { letras.splice(i,1); continue; }
+          var tw = (seg > 1.3) ? 0.75 + 0.25*Math.sin(seg*9 + l.tx) : 1;
+          var x = l.sx + (l.tx - l.sx)*e, y = l.sy + (l.ty - l.sy)*e + (seg > 4.3 ? (seg-4.3)*14 : 0);
+          ctx.fillStyle = 'rgba(' + l.c + ',' + (al*tw) + ')'; ctx.beginPath(); ctx.arc(x, y, 1.7, 0, 6.2832); ctx.fill();
+        }
+        ctx.globalCompositeOperation = 'source-over';
         requestAnimationFrame(paso);
       }
       requestAnimationFrame(paso);
@@ -785,10 +832,9 @@
   <div class="cvt-content" id="cvt-content">
     <img class="cvt-logo" src="./icon.png" alt="" width="120" height="120" decoding="async">
     <script>
-      /* Gorrito navideño en el logo: solo del 1/12 al 6/1 (hora del dispositivo) */
-      window.cvtNavidad = (function(){ var d=new Date(), m=d.getMonth()+1, n=d.getDate(); return m===12 || (m===1 && n<=6); })();
-      window.cvtLogoSrc = window.cvtNavidad ? "./icon-navidad.png" : "./icon.png";
-      if (window.cvtNavidad) { var _l=document.currentScript.previousElementSibling; _l.src=window.cvtLogoSrc; _l.classList.add("navidad"); _l.removeAttribute("width"); _l.removeAttribute("height"); }
+      /* Sin gorrito en el logo (se sacó el de Navidad; César no quiere gorro). Se mantiene cvtNavidad=false por compatibilidad con el header. */
+      window.cvtNavidad = false;
+      window.cvtLogoSrc = "./icon.png";
     </script>
     <p class="cvt-eyebrow">Servicio de Imagenología</p>
     <h1 class="cvt-title" id="cvt-title"></h1>
